@@ -1,0 +1,223 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  password  String
+  name      String
+  role      String   @default("EMPLOYEE") // ADMIN or EMPLOYEE
+  avatar    String?
+  department String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  coordinatedEvents Event[]           @relation("EventCoordinator")
+  eventApplications EventApplication[]
+  eventParticipations EventParticipation[]
+  blogPosts         BlogPost[]        @relation("BlogAuthor")
+  blogComments      BlogComment[]
+  blogLikes         BlogLike[]
+  sportsParticipations SportsParticipation[]
+}
+
+model Event {
+  id          String   @id @default(cuid())
+  title       String
+  description String
+  type        String   // HIKING, SPORTS, COMPANY
+  date        DateTime
+  endDate     DateTime?
+  location    String
+  capacity    Int
+  image       String?
+  status      String   @default("PENDING") // PENDING, APPROVED, REJECTED
+  difficulty  String?  // For hiking: EASY, MODERATE, DIFFICULT
+  distance    String?  // For hiking
+  elevation   String?  // For hiking
+  
+  // Enhanced Hiking Fields
+  hikeType        String?  // ONE_DAY, TWO_DAY
+  geoLocation     String?  // Geological location
+  latitude        Float?   // Google Maps coordinates
+  longitude       Float?   // Google Maps coordinates
+  duration        String?  // Duration in hours/days
+  importantItems  String?  // Items to bring (text area)
+  vanRoute        String?  // Optional van route
+  tentativeDates  String?  // Comma-separated dates before approval
+  
+  // Participation Management
+  participationEnabled   Boolean  @default(false)
+  participationStartTime DateTime?
+  participationEndTime   DateTime?
+  maxParticipants        Int      @default(14)
+  finalListPublished     Boolean  @default(false)
+  
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  coordinatorId String
+  coordinator   User              @relation("EventCoordinator", fields: [coordinatorId], references: [id])
+  applications  EventApplication[]
+  participations EventParticipation[]
+}
+
+model EventApplication {
+  id        String   @id @default(cuid())
+  status    String   @default("PENDING") // PENDING, APPROVED, REJECTED
+  message   String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  eventId String
+  event   Event  @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  userId  String
+  user    User   @relation(fields: [userId], references: [id])
+
+  @@unique([eventId, userId])
+}
+
+model EventParticipation {
+  id            String   @id @default(cuid())
+  clickedAt     DateTime @default(now())
+  selected      Boolean  @default(false)
+  selectionOrder Int?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  // Relations
+  eventId String
+  event   Event  @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  userId  String
+  user    User   @relation(fields: [userId], references: [id])
+
+  @@unique([eventId, userId])
+}
+
+model CoordinatorCall {
+  id          String    @id @default(cuid())
+  isOpen      Boolean   @default(false)
+  openDate    DateTime?
+  closeDate   DateTime?
+  description String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+}
+
+model BlogPost {
+  id        String   @id @default(cuid())
+  title     String
+  slug      String   @unique
+  excerpt   String
+  content   String
+  image     String?
+  category  String   // NEWS, EVENT_RECAP, ANNOUNCEMENT, SUCCESS_STORY
+  published Boolean  @default(false)
+  visibility String  @default("COMPANY") // COMPANY, PRIVATE (future)
+  commentsDisabled Boolean @default(false)
+  attachments String? // JSON string for file attachments
+  editedAt  DateTime?
+  isDeleted Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  authorId String
+  author   User   @relation("BlogAuthor", fields: [authorId], references: [id])
+  comments BlogComment[]
+  likes    BlogLike[]
+}
+
+model BlogComment {
+  id        String   @id @default(cuid())
+  content   String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  editedAt  DateTime?
+  isDeleted Boolean  @default(false)
+
+  // Relations
+  postId String
+  post   BlogPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  userId String
+  user   User     @relation(fields: [userId], references: [id])
+}
+
+model BlogLike {
+  id        String   @id @default(cuid())
+  createdAt DateTime @default(now())
+
+  postId String
+  post   BlogPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  userId String
+  user   User     @relation(fields: [userId], references: [id])
+
+  @@unique([postId, userId])
+}
+
+model CalendarEvent {
+  id          String   @id @default(cuid())
+  title       String
+  description String?
+  type        String   // HIKING, SPORTS, WORKSHOP, HOLIDAY, MEETING
+  date        DateTime
+  endDate     DateTime?
+  color       String   // Hex color code for calendar display
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model SportsEvent {
+  id              String   @id @default(cuid())
+  sportName       String   // Cricket, Basketball, Badminton, Futsal
+  day             String   // SATURDAY, SUNDAY
+  startTime       String   // HH:MM format
+  endTime         String   // HH:MM format
+  venue           String
+  isActive        Boolean  @default(true)
+  isRecurring     Boolean  @default(true)
+  cancelledDates  String?  // JSON array of ISO date strings for cancelled weeks
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  // Relations
+  participations SportsParticipation[]
+}
+
+model SportsParticipation {
+  id              String   @id @default(cuid())
+  weekStart       DateTime // Start date of the week (Monday)
+  status          String   // IN, OUT
+  snapshotVenue   String   // Snapshot of venue at time of participation
+  snapshotTime    String   // Snapshot of time at time of participation
+  timestamp       DateTime @default(now())
+
+  // Relations
+  eventId String
+  event   SportsEvent @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  userId  String
+  user    User        @relation(fields: [userId], references: [id])
+
+  @@unique([eventId, userId, weekStart])
+}
+
+model CMSContent {
+  id        String   @id @default(cuid())
+  key       String   @unique // hero_title, hero_subtitle, about_title, etc.
+  value     String   @db.Text // The actual content
+  section   String   // HERO, FEATURES, ABOUT, COMPANY, CTA, FOOTER
+  type      String   @default("TEXT") // TEXT, HTML, JSON
+  order     Int      @default(0) // For ordering items within a section
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
