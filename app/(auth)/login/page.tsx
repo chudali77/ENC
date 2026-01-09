@@ -36,25 +36,19 @@ export default function LoginPage() {
       if (!res.ok) {
         throw new Error(data.error || 'Login failed')
       }
-
-      console.log('[Login] Success! User:', data.user.name, 'Role:', data.user.role)
       
-      // Redirect based on role using full page reload to ensure cookie is sent
+      // Don't set loading to false yet - keep button in loading state during redirect
+      // Redirect based on role - use full page reload to ensure cookies are sent
       if (data.user.role === 'ADMIN') {
-        console.log('[Login] Redirecting admin to /dashboard')
-        // Use setTimeout to ensure cookie is set before redirect
-        setTimeout(() => {
-          window.location.replace('/dashboard')
-        }, 300)
+        window.location.href = '/dashboard'
       } else {
-        console.log('[Login] Redirecting employee to /')
-        setTimeout(() => {
-          window.location.replace('/')
-        }, 300)
+        window.location.href = '/'
       }
+      
+      // Don't set isLoading to false - let the page redirect
+      return
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Login failed')
-    } finally {
       setIsLoading(false)
     }
   }

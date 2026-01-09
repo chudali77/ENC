@@ -1,12 +1,38 @@
 import { NextResponse } from 'next/server'
 import type { NextRequest } from 'next/server'
-import { verifyToken } from '@/lib/auth'
+import { jwtVerify } from 'jose'
+
+const JWT_SECRET = new TextEncoder().encode(
+  process.env.JWT_SECRET || 'fallback-secret-key'
+)
+
+// Force middleware to run in Node.js runtime instead of Edge
+export const config = {
+  matcher: [
+    /*
+     * Match all request paths except:
+     * - api routes
+     * - _next/static (static files)
+     * - _next/image (image optimization files)
+     * - favicon.ico (favicon file)
+     * - public files (images, etc)
+     */
+    '/((?!api|_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
+  ],
+}
+
+async function verifyTokenEdge(token: string) {
+  try {
+    const { payload } = await jwtVerify(token, JWT_SECRET)
+    return payload as { userId: string; email: string; role: string; name: string }
+  } catch {
+    return null
+  }
+}
 
 export async function middleware(request: NextRequest) {
   const token = request.cookies.get('auth-token')?.value
   const pathname = request.nextUrl.pathname
-
-  console.log('[Middleware]', pathname, '- Cookie:', token ? 'PRESENT' : 'MISSING')
 
   // Public routes that don't need auth check or redirection
   const publicRoutes = ['/login', '/signup', '/about', '/contact', '/guidelines', '/faq']
@@ -17,15 +43,15 @@ export async function middleware(request: NextRequest) {
 
   // If no token and trying to access dashboard, redirect to login
   if (!token && isDashboardRoute) {
-    console.log('[Middleware] No token for dashboard, redirecting to /login')
     return NextResponse.redirect(new URL('/login', request.url))
   }
 
   if (token) {
     try {
-      const payload = await verifyToken(token)
+      const payload = await verifyTokenEdge(token)
       
       if (!payload) {
+        console.log('[Middleware] Invalid token')
         // Invalid token - only clear and redirect if accessing protected routes
         if (isDashboardRoute) {
           const response = NextResponse.redirect(new URL('/login', request.url))
@@ -76,18 +102,4 @@ export async function middleware(request: NextRequest) {
   }
 
   return NextResponse.next()
-}
-
-export const config = {
-  matcher: [
-    /*
-     * Match all request paths except:
-     * - api routes
-     * - _next/static (static files)
-     * - _next/image (image optimization files)
-     * - favicon.ico (favicon file)
-     * - public files (images, etc)
-     */
-    '/((?!api|_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
-  ],
 }

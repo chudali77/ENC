@@ -4,7 +4,17 @@ import { verifyPassword, generateToken } from '@/lib/auth'
 
 export async function POST(request: NextRequest) {
   try {
-    const { email, password } = await request.json()
+    let body
+    try {
+      body = await request.json()
+    } catch (e) {
+      return NextResponse.json(
+        { error: 'Invalid request body' },
+        { status: 400 }
+      )
+    }
+    
+    const { email, password } = body
 
     // Validate input
     if (!email || !password) {
@@ -37,15 +47,12 @@ export async function POST(request: NextRequest) {
     }
 
     // Generate JWT token
-    const token = generateToken({
+    const token = await generateToken({
       userId: user.id,
       email: user.email,
       role: user.role,
       name: user.name,
     })
-
-    console.log('[/api/auth/login] Generating response with cookie for:', user.email, 'Role:', user.role)
-    console.log('[/api/auth/login] Token (first 20 chars):', token.substring(0, 20) + '...')
     
     // Create response
     const response = NextResponse.json({

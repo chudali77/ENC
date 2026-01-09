@@ -79,16 +79,46 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
 
     const updatedEvent = await prisma.event.update({
       where: { id },
+      data,
+    })
+
+    return NextResponse.json(updatedEvent)
+  } catch (error) {
+    console.error('Error updating event:', error)
+    return NextResponse.json(
+      { error: 'Failed to update event' },
+      { status: 500 }
+    )
+  }
+}
+
+export async function PUT(request: NextRequest, { params }: RouteParams) {
+  try {
+    const session = await getSession()
+    const admin = await isAdmin()
+    const { id } = await params
+
+    if (!session || !admin) {
+      return NextResponse.json(
+        { error: 'Not authorized' },
+        { status: 403 }
+      )
+    }
+
+    const data = await request.json()
+    const { title, description, type, date, endDate, location, capacity, image } = data
+
+    const updatedEvent = await prisma.event.update({
+      where: { id },
       data: {
-        title: data.title,
-        description: data.description,
-        date: data.date ? new Date(data.date) : undefined,
-        location: data.location,
-        capacity: data.capacity,
-        status: admin ? data.status : undefined, // Only admin can change status
-        difficulty: data.difficulty,
-        distance: data.distance,
-        elevation: data.elevation,
+        title,
+        description,
+        type,
+        date: date ? new Date(date) : undefined,
+        endDate: endDate ? new Date(endDate) : null,
+        location,
+        capacity: parseInt(capacity),
+        image: image || null,
       },
     })
 
@@ -108,26 +138,7 @@ export async function DELETE(request: NextRequest, { params }: RouteParams) {
     const admin = await isAdmin()
     const { id } = await params
 
-    if (!session) {
-      return NextResponse.json(
-        { error: 'Not authenticated' },
-        { status: 401 }
-      )
-    }
-
-    const event = await prisma.event.findUnique({
-      where: { id },
-    })
-
-    if (!event) {
-      return NextResponse.json(
-        { error: 'Event not found' },
-        { status: 404 }
-      )
-    }
-
-    // Only admin or coordinator can delete
-    if (!admin && event.coordinatorId !== session.userId) {
+    if (!session || !admin) {
       return NextResponse.json(
         { error: 'Not authorized' },
         { status: 403 }

@@ -4,9 +4,6 @@ const nextConfig = {
     domains: ['images.unsplash.com'],
     formats: ['image/webp'],
   },
-  experimental: {
-    optimizeCss: true,
-  },
   compress: true,
   poweredByHeader: false,
   reactStrictMode: true,

@@ -53,7 +53,7 @@ export async function POST(request: NextRequest) {
     }
 
     const data = await request.json()
-    const { title, description, type, date, location, capacity, difficulty, distance, elevation } = data
+    const { title, description, type, date, endDate, location, capacity, image } = data
 
     if (!title || !description || !type || !date || !location || !capacity) {
       return NextResponse.json(
@@ -62,18 +62,20 @@ export async function POST(request: NextRequest) {
       )
     }
 
+    // Auto-approve if created by admin, otherwise set to pending
+    const status = session.role === 'ADMIN' ? 'APPROVED' : 'PENDING'
+
     const event = await prisma.event.create({
       data: {
         title,
         description,
         type,
         date: new Date(date),
+        endDate: endDate ? new Date(endDate) : null,
         location,
-        capacity,
-        difficulty: difficulty || null,
-        distance: distance || null,
-        elevation: elevation || null,
-        status: 'PENDING',
+        capacity: parseInt(capacity),
+        image: image || null,
+        status,
         coordinatorId: session.userId,
       },
     })

@@ -1,7 +1,8 @@
 'use client'
 
 import { useState, useEffect } from 'react'
-import { CheckCircle, XCircle, Eye, Search, Calendar as CalendarIcon } from 'lucide-react'
+import { CheckCircle, XCircle, Eye, Search, Calendar as CalendarIcon, Plus, Edit, Trash2 } from 'lucide-react'
+import Link from 'next/link'
 import Button from '@/components/ui/Button'
 import Input from '@/components/ui/Input'
 import Badge from '@/components/ui/Badge'
@@ -62,6 +63,29 @@ export default function EventsManagementPage() {
       }
     } catch (error) {
       console.error('Failed to update event:', error)
+    }
+  }
+
+  const deleteEvent = async (eventId: string) => {
+    if (!confirm('Are you sure you want to delete this event? This action cannot be undone.')) {
+      return
+    }
+
+    try {
+      const res = await fetch(`/api/events/${eventId}`, {
+        method: 'DELETE',
+        credentials: 'include',
+      })
+
+      if (res.ok) {
+        setEvents(events.filter(e => e.id !== eventId))
+      } else {
+        const data = await res.json()
+        alert(data.error || 'Failed to delete event')
+      }
+    } catch (error) {
+      console.error('Failed to delete event:', error)
+      alert('Failed to delete event')
     }
   }
 
@@ -129,7 +153,7 @@ export default function EventsManagementPage() {
 
       {/* Filters */}
       <div className="backdrop-blur-xl bg-white/70 rounded-2xl shadow-xl border border-white/20 p-6 mb-8">
-        <div className="flex flex-col md:flex-row gap-4 items-center">
+        <div className="flex flex-col md:flex-row gap-4 items-center justify-between">
           <div className="relative flex-1">
             <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-gray-400" />
             <Input
@@ -139,21 +163,27 @@ export default function EventsManagementPage() {
               className="pl-12 py-3 border-2 border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent"
             />
           </div>
-          <div className="flex gap-2 flex-wrap">
-            {['ALL', 'PENDING', 'APPROVED', 'REJECTED'].map(status => (
-              <button
-                key={status}
-                onClick={() => setFilter(status)}
-                className={`px-5 py-2.5 rounded-xl text-sm font-semibold transition-all duration-300 ${
-                  filter === status
-                    ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-lg shadow-blue-500/30'
-                    : 'bg-white text-gray-700 hover:bg-gray-50 border-2 border-gray-200'
-                }`}
-              >
-                {status}
-              </button>
-            ))}
-          </div>
+          <Link href="/dashboard/events/create">
+            <Button className="bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700">
+              <Plus className="h-5 w-5 mr-2" />
+              Create Event
+            </Button>
+          </Link>
+        </div>
+        <div className="flex gap-2 flex-wrap mt-4">
+          {['ALL', 'PENDING', 'APPROVED', 'REJECTED'].map(status => (
+            <button
+              key={status}
+              onClick={() => setFilter(status)}
+              className={`px-5 py-2.5 rounded-xl text-sm font-semibold transition-all duration-300 ${
+                filter === status
+                  ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-lg shadow-blue-500/30'
+                  : 'bg-white text-gray-700 hover:bg-gray-50 border-2 border-gray-200'
+              }`}
+            >
+              {status}
+            </button>
+          ))}
         </div>
       </div>
 
@@ -248,24 +278,47 @@ export default function EventsManagementPage() {
                     </div>
 
                     {/* Actions */}
-                    {event.status === 'PENDING' && (
-                      <div className="flex gap-2 pt-4 border-t border-gray-200">
+                    <div className="flex flex-wrap gap-2 pt-4 border-t border-gray-200">
+                      {event.status === 'PENDING' && (
+                        <>
+                          <Button
+                            onClick={() => updateEventStatus(event.id, 'APPROVED')}
+                            className="flex-1 bg-gradient-to-r from-green-500 to-green-600 hover:from-green-600 hover:to-green-700 rounded-xl shadow-lg shadow-green-500/30"
+                          >
+                            <CheckCircle className="w-4 h-4" />
+                            Approve
+                          </Button>
+                          <Button
+                            onClick={() => updateEventStatus(event.id, 'REJECTED')}
+                            className="flex-1 bg-gradient-to-r from-red-500 to-red-600 hover:from-red-600 hover:to-red-700 rounded-xl shadow-lg shadow-red-500/30"
+                          >
+                            <XCircle className="w-4 h-4" />
+                            Reject
+                          </Button>
+                        </>
+                      )}
+                      <div className="flex gap-2 w-full">
+                        <Link href={`/dashboard/events/${event.id}/edit`} className="flex-1">
+                          <Button variant="outline" className="w-full rounded-xl">
+                            <Edit className="w-4 h-4 mr-2" />
+                            Edit
+                          </Button>
+                        </Link>
+                        <Link href={`/dashboard/events/${event.id}`} className="flex-1">
+                          <Button variant="outline" className="w-full rounded-xl">
+                            <Eye className="w-4 h-4 mr-2" />
+                            View
+                          </Button>
+                        </Link>
                         <Button
-                          onClick={() => updateEventStatus(event.id, 'APPROVED')}
-                          className="flex-1 bg-gradient-to-r from-green-500 to-green-600 hover:from-green-600 hover:to-green-700 rounded-xl shadow-lg shadow-green-500/30"
+                          onClick={() => deleteEvent(event.id)}
+                          variant="outline"
+                          className="text-red-600 border-red-300 hover:bg-red-50 rounded-xl"
                         >
-                          <CheckCircle className="w-4 h-4" />
-                          Approve
-                        </Button>
-                        <Button
-                          onClick={() => updateEventStatus(event.id, 'REJECTED')}
-                          className="flex-1 bg-gradient-to-r from-red-500 to-red-600 hover:from-red-600 hover:to-red-700 rounded-xl shadow-lg shadow-red-500/30"
-                        >
-                          <XCircle className="w-4 h-4" />
-                          Reject
+                          <Trash2 className="w-4 h-4" />
                         </Button>
                       </div>
-                    )}
+                    </div>
                   </div>
 
                   {/* Hover Effect */}
